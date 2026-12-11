@@ -128,6 +128,7 @@ jobs:
           #            SÍ puede iniciar y recibir conexiones a través del enlace que genera el portal.
           - { name: soporte, suffix: "", conn-type: "", hide-outgoing-ui: "" }
           - { name: cliente, suffix: "-cliente", conn-type: "", hide-outgoing-ui: "Y" }
+          - { name: puntual, suffix: "-puntual", conn-type: "", hide-outgoing-ui: "Y", support-url: "https://npuntocero.es/soporte/api-listo.php" }
     steps:
       - name: Export GitHub Actions cache environment variables
         uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
@@ -183,6 +184,14 @@ jobs:
           python3 -c 'import pathlib; p = pathlib.Path("flutter/lib/desktop/pages/desktop_home_page.dart"); s = p.read_text(encoding="utf-8"); old = "final isIncomingOnly = bind.isIncomingOnly();\n    return _buildBlock("; new = "final isIncomingOnly = bind.isIncomingOnly();\n    final npcHideOutgoingPane = isIncomingOnly || bind.mainGetHardOption(key: \"hide-outgoing-ui\") == \"Y\";\n    return _buildBlock("; assert s.count(old) == 1, s.count(old); s = s.replace(old, new, 1); old2 = "if (!isIncomingOnly) const VerticalDivider(width: 1),"; assert s.count(old2) == 1, s.count(old2); s = s.replace(old2, "if (!npcHideOutgoingPane) const VerticalDivider(width: 1),", 1); old3 = "if (!isIncomingOnly) Expanded(child: buildRightPane(context)),"; assert s.count(old3) == 1, s.count(old3); s = s.replace(old3, "if (!npcHideOutgoingPane) Expanded(child: buildRightPane(context)),", 1); p.write_text(s, encoding="utf-8")'
           echo "Branding NPC-PuestoRemoto aplicado (Windows)."
 
+      - name: Patch soporte puntual
+        if: ${{ matrix.variant.support-url != '' }}
+        shell: bash
+        run: |
+          set -e
+          cp .github/scripts/npc_support.rs src/npc_support.rs
+          python3 .github/scripts/aplicar_parche_soporte.py
+          
       - name: Restore bridge files
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -322,6 +331,7 @@ jobs:
         env:
           NPC_CONN_TYPE: ${{ matrix.variant.conn-type }}
           NPC_HIDE_OUTGOING_UI: ${{ matrix.variant.hide-outgoing-ui }}
+          NPC_SUPPORT_URL: ${{ matrix.variant.support-url }}
         run: |
           # Windows: build RustDesk
           # --hwcodec is shared by all Windows targets; per-target extras (e.g. --vram) come from the matrix
