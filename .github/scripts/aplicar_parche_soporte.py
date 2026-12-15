@@ -17,6 +17,6 @@ cm.write_text(s.replace(old, new, 1), encoding="utf-8")
 co = pathlib.Path("src/common.rs"); s = co.read_text(encoding="utf-8")
 old = "                .insert(\"hide-outgoing-ui\".to_owned(), v.to_owned());\n        }\n    }\n"
 assert s.count(old) == 1, s.count(old)
-new = old + "    if let Some(v) = option_env!(\"NPC_SUPPORT_URL\") {\n        if !v.is_empty() {\n            config::OVERWRITE_SETTINGS\n                .write()\n                .unwrap()\n                .insert(\"approve-mode\".to_owned(), \"password-click\".to_owned());\n        }\n    }\n"
+new = old + "    if let Some(v) = option_env!(\"NPC_SUPPORT_URL\") {\n        if !v.is_empty() {\n            config::OVERWRITE_SETTINGS\n                .write()\n                .unwrap()\n                .insert(\"approve-mode\".to_owned(), \"click\".to_owned());\n        }\n    }\n"
 co.write_text(s.replace(old, new, 1), encoding="utf-8")
 print("Parche soporte puntual aplicado.")
