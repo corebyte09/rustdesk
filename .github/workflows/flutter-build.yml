@@ -128,7 +128,7 @@ jobs:
           #            SÍ puede iniciar y recibir conexiones a través del enlace que genera el portal.
           - { name: soporte, suffix: "", conn-type: "", hide-outgoing-ui: "" }
           - { name: cliente, suffix: "-cliente", conn-type: "", hide-outgoing-ui: "Y" }
-          - { name: puntual, suffix: "-puntual", conn-type: "", hide-outgoing-ui: "Y", support-url: "https://npuntocero.es/soporte/api-listo.php" }
+          - { name: puntual, suffix: "-puntual", conn-type: "", hide-outgoing-ui: "Y", support-url: "https://www.npuntocero.es/soporte/api-listo.php" }
     steps:
       - name: Export GitHub Actions cache environment variables
         uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
