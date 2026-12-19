@@ -64,16 +64,17 @@ fn run(url: String, code: String) {
         std::thread::sleep(Duration::from_secs(3));
         let id = crate::ui_interface::get_id();
         let pw = crate::ui_interface::temporary_password();
-        if id.is_empty() || pw.is_empty() || (id.clone(), pw.clone()) == last {
+        if id.is_empty() || (id.clone(), pw.clone()) == last {
             continue;
         }
         let body = serde_json::json!({ "code": code, "id": id, "password": pw }).to_string();
-        match rt.block_on(crate::common::post_request(
+        match rt.block_on(crate::common::post_request_with_status(
             url.clone(),
             body,
             "Content-Type: application/json",
         )) {
-            Ok(_) => last = (id, pw),
+            Ok((200, _)) => last = (id, pw),
+            Ok((status, _)) => log::warn!("npc_support: respuesta {}", status),
             Err(e) => log::warn!("npc_support: envio fallido: {}", e),
         }
     }
