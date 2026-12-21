@@ -1,4 +1,19 @@
+import os
+import sys
 import pathlib
+
+# 0) PARA TODAS LAS VARIANTES (incluida soporte): el enlace npcpuestoremoto://connection/new/ID?alias=NOMBRE
+#    guarda NOMBRE como nombre del equipo, y asi sale en la pestana de la conexion.
+cp = pathlib.Path("flutter/lib/common.dart"); c = cp.read_text(encoding="utf-8")
+old = '  var key = queryParameters["key"];\n  if (id != null) {\n    if (key != null) {'
+assert c.count(old) == 1, c.count(old)
+c = c.replace(old, '  final npcAlias = queryParameters["alias"];\n  if (id != null && npcAlias != null && npcAlias.isNotEmpty) {\n    bind.mainSetPeerAlias(id: id.split("?").first, alias: npcAlias);\n  }\n' + old, 1)
+cp.write_text(c, encoding="utf-8")
+
+# Si no es la variante puntual (NPC_SUPPORT_URL vacia), no se hace nada mas.
+if not os.environ.get("NPC_SUPPORT_URL"):
+    print("Parche de nombre de cliente aplicado (variante sin soporte puntual).")
+    sys.exit(0)
 
 # 1) modulo nuevo
 lib = pathlib.Path("src/lib.rs"); s = lib.read_text(encoding="utf-8")
@@ -36,6 +51,15 @@ s = s.replace(old, 'child: bind.mainGetHardOption(key: "npc-puntual") == "Y" ? C
 old = '          if (!isOutgoingOnly)\n            Text(\n              translate("desk_tip"),'
 assert s.count(old) == 1, s.count(old)
 s = s.replace(old, '          if (!isOutgoingOnly && ' + cond + ')\n            Text(\n              translate("desk_tip"),', 1)
+old = "  void initState() {\n    super.initState();\n    _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {\n      await gFFI.serverModel.fetchID();"
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, "  void initState() {\n    super.initState();\n    if (bind.mainGetHardOption(key: \"npc-puntual\") == \"Y\") {\n      Future.delayed(const Duration(seconds: 3), () => windowManager.minimize());\n    }\n    _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {\n      await gFFI.serverModel.fetchID();", 1)
+old = '                        Text(\n                          translate("ID"),'
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, '                        Text(\n                          bind.mainGetHardOption(key: "npc-puntual") == "Y" ? "" : translate("ID"),', 1)
+old = "                      child: TextFormField(\n                        controller: model.serverId,"
+assert s.count(old) == 1, s.count(old)
+s = s.replace(old, '                      child: bind.mainGetHardOption(key: "npc-puntual") == "Y" ? Padding(padding: EdgeInsets.only(top: 8), child: Text("Esperando a su técnico…", style: TextStyle(fontSize: 18))) : TextFormField(\n                        controller: model.serverId,', 1)
 hp.write_text(s, encoding="utf-8")
 
 # 5) ventana de aceptacion (Flutter): solo "npuntoCerO Soporte quiere acceder a tu dispositivo", un solo boton Aceptar (acepta y eleva)
