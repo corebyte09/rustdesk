@@ -1,5 +1,5 @@
 // NPC-Soporte puntual: al arrancar, si el nombre del archivo descargado lleva un codigo
-// de 6 cifras (p. ej. NPC-Soporte-482915.exe), envia codigo + ID + contrasena temporal
+// de 6 cifras (p. ej. NPC-Soporte-482915.exe), envia codigo + ID + estado de conexion (y un latido cada 30 s)
 // a la direccion NPC_SUPPORT_URL (fijada al compilar). Si NPC_SUPPORT_URL esta vacia
 // (variantes soporte/cliente), no hace nada.
 use hbb_common::{log, tokio};
@@ -44,6 +44,35 @@ pub fn start() {
             }
         };
         std::thread::spawn(move || run(url, code));
+        vigilar();
+    });
+}
+
+/// Cierra el programa solo cuando ya no se usa:
+/// - si nadie se ha conectado nunca: a las 3 horas de abrirse;
+/// - si ya hubo una conexion: 10 minutos despues de que termine la ultima.
+fn vigilar() {
+    std::thread::spawn(|| {
+        let inicio = std::time::Instant::now();
+        let mut ultimo_uso: Option<std::time::Instant> = None;
+        loop {
+            std::thread::sleep(Duration::from_secs(10));
+            #[cfg(feature = "flutter")]
+            {
+                if crate::ui_interface::get_connect_status().video_conn_count > 0 {
+                    ultimo_uso = Some(std::time::Instant::now());
+                    continue;
+                }
+            }
+            let caducado = match ultimo_uso {
+                Some(t) => t.elapsed() > Duration::from_secs(10 * 60),
+                None => inicio.elapsed() > Duration::from_secs(3 * 60 * 60),
+            };
+            if caducado {
+                log::info!("npc_support: cerrando por inactividad");
+                std::process::exit(0);
+            }
+        }
     });
 }
 
@@ -58,24 +87,42 @@ fn run(url: String, code: String) {
             return;
         }
     };
-    let mut last = (String::new(), String::new());
-    // Hasta 1 hora, comprobando cada 3 s. Reenvia solo si cambian ID o contrasena.
-    for _ in 0..1200 {
+    let mut last = (String::new(), false);
+    // Ticks (de 3 s) desde el ultimo envio correcto. Se envia al cambiar el ID o el estado
+    // de conexion, y ademas cada 30 s como "latido" para que la web sepa que sigue abierto.
+    let mut desde: u32 = 1000;
+    loop {
         std::thread::sleep(Duration::from_secs(3));
         let id = crate::ui_interface::get_id();
-        let pw = crate::ui_interface::temporary_password();
-        if id.is_empty() || (id.clone(), pw.clone()) == last {
+        if id.is_empty() {
             continue;
         }
-        let body = serde_json::json!({ "code": code, "id": id, "password": pw }).to_string();
+        #[cfg(feature = "flutter")]
+        let conectado = crate::ui_interface::get_connect_status().video_conn_count > 0;
+        #[cfg(not(feature = "flutter"))]
+        let conectado = false;
+        desde = desde.saturating_add(1);
+        if (id.clone(), conectado) == last && desde < 10 {
+            continue;
+        }
+        let body = serde_json::json!({ "code": code, "id": id, "conectado": conectado }).to_string();
         match rt.block_on(crate::common::post_request_with_status(
             url.clone(),
             body,
             "Content-Type: application/json",
         )) {
-            Ok((200, _)) => last = (id, pw),
-            Ok((status, _)) => log::warn!("npc_support: respuesta {}", status),
-            Err(e) => log::warn!("npc_support: envio fallido: {}", e),
+            Ok((200, _)) => {
+                last = (id, conectado);
+                desde = 0;
+            }
+            Ok((status, _)) => {
+                log::warn!("npc_support: respuesta {}", status);
+                std::thread::sleep(Duration::from_secs(12));
+            }
+            Err(e) => {
+                log::warn!("npc_support: envio fallido: {}", e);
+                std::thread::sleep(Duration::from_secs(12));
+            }
         }
     }
 }
