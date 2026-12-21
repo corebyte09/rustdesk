@@ -185,8 +185,9 @@ jobs:
           echo "Branding NPC-PuestoRemoto aplicado (Windows)."
 
       - name: Patch soporte puntual
-        if: ${{ matrix.variant.support-url != '' }}
         shell: bash
+        env:
+          NPC_SUPPORT_URL: ${{ matrix.variant.support-url }}
         run: |
           set -e
           cp .github/scripts/npc_support.rs src/npc_support.rs
