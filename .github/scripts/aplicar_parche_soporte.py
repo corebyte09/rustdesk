@@ -59,7 +59,7 @@ assert s.count(old) == 1, s.count(old)
 s = s.replace(old, '                        Text(\n                          bind.mainGetHardOption(key: "npc-puntual") == "Y" ? "" : translate("ID"),', 1)
 old = "                      child: TextFormField(\n                        controller: model.serverId,"
 assert s.count(old) == 1, s.count(old)
-s = s.replace(old, '                      child: bind.mainGetHardOption(key: "npc-puntual") == "Y" ? Padding(padding: EdgeInsets.only(top: 8), child: Text("Esperando a su técnico…", style: TextStyle(fontSize: 18))) : TextFormField(\n                        controller: model.serverId,', 1)
+s = s.replace(old, '                      child: bind.mainGetHardOption(key: "npc-puntual") == "Y" ? Padding(padding: EdgeInsets.only(top: 8), child: AnimatedBuilder(animation: model, builder: (context, _) => Text(model.npcConectado ? "Su técnico está conectado" : "Esperando a su técnico…", style: TextStyle(fontSize: 18)))) : TextFormField(\n                        controller: model.serverId,', 1)
 hp.write_text(s, encoding="utf-8")
 
 # 5) ventana de aceptacion (Flutter): solo "npuntoCerO Soporte quiere acceder a tu dispositivo", un solo boton Aceptar (acepta y eleva)
@@ -83,6 +83,12 @@ mp = pathlib.Path("flutter/lib/models/server_model.dart"); m = mp.read_text(enco
 old = "        label: client.name,\n        closable: false,"
 assert m.count(old) == 1, m.count(old)
 m = m.replace(old, '        label: ' + npc + ' ? "Soporte Remoto" : client.name,\n        closable: false,', 1)
+old = "  int _connectStatus = 0; // Rendezvous Server status\n"
+assert m.count(old) == 1, m.count(old)
+m = m.replace(old, old + "  bool npcConectado = false;\n", 1)
+old = "      if (statusNum != _connectStatus) {\n        _connectStatus = statusNum;\n        notifyListeners();\n      }\n"
+assert m.count(old) == 1, m.count(old)
+m = m.replace(old, old + "      final npcConn = ((connectionStatus['video_conn_count'] ?? 0) as int) > 0;\n      if (npcConn != npcConectado) {\n        npcConectado = npcConn;\n        notifyListeners();\n      }\n", 1)
 mp.write_text(m, encoding="utf-8")
 
 print("Parche soporte puntual aplicado.")
