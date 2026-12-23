@@ -1,0 +1,33 @@
+name: Probar firma
+on:
+  push:
+    branches: [soporte-remoto-web]
+    paths: ['.github/workflows/probar-firma.yml']
+jobs:
+  probar:
+    runs-on: windows-2022
+    steps:
+      - name: Crear programa de prueba
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path prueba | Out-Null
+          Add-Type -OutputAssembly "$PWD\prueba\prueba.exe" -OutputType ConsoleApplication -TypeDefinition 'public class P { public static void Main() { System.Console.WriteLine("hola"); } }'
+
+      - name: Firmar
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: https://neu.codesigning.azure.net/
+          signing-account-name: npcfirma
+          certificate-profile-name: npcperfil
+          files-folder: ${{ github.workspace }}\prueba
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+
+      - name: Comprobar firma
+        shell: powershell
+        run: Get-AuthenticodeSignature .\prueba\prueba.exe | Format-List Status, StatusMessage, SignerCertificate
